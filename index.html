@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My App</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: #12202f;
+         color: #fff; margin: 0; padding: 40px 20px; }
+  main { max-width: 400px; margin: auto; }
+  button, input, textarea { width: 100%; padding: 16px; margin: 8px 0;
+         border: 0; border-radius: 12px; font: inherit; }
+  button { background: #ffb347; color: #12202f; font-weight: 600; }
+  .plain { background: #2b3d50; color: #fff; }
+  #error { color: #ff9c9c; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <section id="pick">
+    <h1>Who's using the app?</h1>
+    <div id="list"></div>
+  </section>
+
+  <form id="login" hidden>
+    <h1 id="loginName"></h1>
+    <p id="hint"></p>
+    <input id="password" type="password" aria-label="Password"
+           minlength="4" required>
+    <p id="error" role="alert"></p>
+    <button>Continue</button>
+    <button type="button" class="plain" id="back">Back</button>
+  </form>
+
+  <section id="home" hidden>
+    <h1 id="welcome"></h1>
+    <p>This note is saved only for this profile:</p>
+    <textarea id="note" rows="5" aria-label="Note"></textarea>
+    <button id="switch">Switch profile</button>
+  </section>
+</main>
+
+<script>
+const profiles = [
+  { id: "mclaren", name: "Mclaren Pateguana" },
+  { id: "nyeleti", name: "Nyeleti Macuácua" },
+  { id: "bety", name: "Bety Macuácua" }
+];
+const $ = id => document.getElementById(id);
+let current = null;
+
+function show(screen) {
+  for (const s of ["pick", "login", "home"]) $(s).hidden = s !== screen;
+}
+
+async function hash(text) {
+  const data = new TextEncoder().encode(text);
+  const result = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(result)]
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+for (const p of profiles) {
+  const b = document.createElement("button");
+  b.textContent = p.name;
+  b.onclick = () => {
+    current = p;
+    $("loginName").textContent = p.name;
+    $("hint").textContent = localStorage.getItem("pw_" + p.id)
+      ? "Enter this profile's password"
+      : "First time: create a password (4+ characters)";
+    $("password").value = "";
+    $("error").textContent = "";
+    show("login");
+    $("password").focus();
+  };
+  $("list").append(b);
+}
+
+$("login").onsubmit = async e => {
+  e.preventDefault();
+  const p = current;
+  const key = "pw_" + p.id;
+  const entered = await hash(p.id + ":" + $("password").value);
+  if (current !== p) return;
+  const saved = localStorage.getItem(key);
+  if (saved && saved !== entered) {
+    $("error").textContent = "Wrong password. Try again.";
+    return;
+  }
+  if (!saved) localStorage.setItem(key, entered);
+  $("password").value = "";
+  $("welcome").textContent = "Hi, " + p.name + "!";
+  $("note").value = localStorage.getItem("note_" + p.id) || "";
+  show("home");
+};
+
+$("note").oninput = () =>
+  localStorage.setItem("note_" + current.id, $("note").value);
+
+$("back").onclick = $("switch").onclick = () => {
+  current = null;
+  show("pick");
+};
+</script>
+</body>
+</html>
